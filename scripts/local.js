@@ -11,7 +11,8 @@ for(const user of ['personel','sorumlu']){
   env[user.toUpperCase()+'_HASH']=await hash(user+':'+pass)
   if(!process.env[key])console.log('Yerel demo • '+user+'  '+pass)
 }
-const port=Number(process.env.PORT||3000)
+const arg=name=>process.argv.includes(name)?process.argv[process.argv.indexOf(name)+1]:undefined
+const port=Number(arg('--port')||process.env.PORT||3000)
 createServer(async(req,res)=>{
   try{
     const data=[]
@@ -24,4 +25,4 @@ createServer(async(req,res)=>{
     res.writeHead(r.status,Object.fromEntries(r.headers))
     res.end(Buffer.from(await r.arrayBuffer()))
   }catch(err){console.error(err.message);res.writeHead(500);res.end()}
-}).listen(port,process.env.HOST||(process.env.PORT?'0.0.0.0':'127.0.0.1'),()=>console.log('http://localhost:'+port))
+}).listen(port,arg('--host')||process.env.HOST||(process.env.PORT?'0.0.0.0':'127.0.0.1'),()=>console.log('http://localhost:'+port))
