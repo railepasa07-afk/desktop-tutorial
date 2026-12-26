@@ -24,6 +24,10 @@ async function demo(file){
         body:body?JSON.stringify(body):undefined
       })
       const res=await worker.fetch(request,env)
+      if(Array.isArray(status)){
+        assert.ok(status.includes(res.status))
+        return res.status
+      }
       assert.equal(res.status,status,url+' '+res.status)
       if(res.headers.has('set-cookie'))cookie=res.headers.get('set-cookie').split(';')[0]
       return res.json()
@@ -80,9 +84,8 @@ test('T06 Aynı anahtarla yeniden deneme ve farklı içerik',async()=>{
 })
 test('T07 İki hesabın son 24 adede eşzamanlı talebi',async()=>{
   const {staff,manager}=await demo()
-  const results=await Promise.allSettled([staff.post({amount:24}),manager.post({amount:24})])
-  assert.equal(results.filter(x=>x.status==='fulfilled').length,1)
-  assert.match(results.find(x=>x.status==='rejected').reason.message,/record 409/)
+  const results=await Promise.all([staff,manager].map(c=>c.post({amount:24},[200,409])))
+  assert.deepEqual(results.sort(),[200,409])
   assert.equal((await staff.state()).history.length,1);assert.equal(await qty(staff),0)
 })
 test('T08 Sorumlu sayımı, fark ve kullanıcı izi',async()=>{
