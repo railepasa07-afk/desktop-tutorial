@@ -1,6 +1,8 @@
+import {catalog} from "../src/catalog.js"
 import {readFileSync,writeFileSync,mkdirSync,cpSync,readdirSync} from 'node:fs'
 const mime={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'}
 const assets={}
+assets["/products.js"]=["text/javascript","export const catalog="+JSON.stringify(catalog.map(({name,barcode})=>({name,barcode})))]
 for(const file of readdirSync('web')){
   const ext=file.split('.').pop()
   if(!mime[ext])continue
