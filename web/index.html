@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10473d"><title>Rafiz • Market stok takibi</title>
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/main.css">
+<script type="module" src="/app.js"></script>
+</head><body>
+<div id="login" hidden>
+  <main class="signin">
+    <div class="formwrap">
+      <div class="brand"><img src="/mark.svg" width="43" alt="">Rafiz</div>
+      <div class="smallart"></div>
+      <h1>Hoş geldiniz</h1>
+      <p>Stok takibi için hesabınıza giriş yapın.</p>
+      <form id="loginForm">
+        <label for="username">Kullanıcı adı</label>
+        <div class="field"><span data-icon="user"></span><input name="username" id="username" placeholder="Kullanıcı adınız" required autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+        <label for="password">Parola</label>
+        <div class="field"><span data-icon="lock"></span><input name="password" id="password" type="password" placeholder="Parolanız" required autocomplete="current-password"><button type="button" id="eye" aria-label="Parolayı göster" data-icon="eye"></button></div>
+        <div id="loginError" role="alert"></div><button class="primary" type="submit">Giriş yap</button>
+      </form>
+      <a href="/etiketler.html" target="_blank" rel="noopener" class="labelLink"><span data-icon="scan"></span> Örnek barkodları aç</a>
+    </div>
+  </main>
+  <aside class="cover">
+    <img src="/market.svg" alt="Süt, yağ ve makarna dolu barkodlu market kasası">
+    <div><h2>Market stok takibi</h2><p>Depodaki ve raftaki ürünleri barkodla takip edin.</p></div>
+  </aside>
+</div>
+<div id="dashboard" hidden>
+  <header><div class="bar">
+    <div class="brand"><img src="/mark.svg" width="35" alt="">Rafiz</div>
+    <nav><button id="inventory"><span data-icon="box"></span>Stoklar</button><button id="history"><span data-icon="clock"></span>Hareketler</button></nav>
+    <div class="account"><span id="who"></span><button data-icon="logout" id="logout" title="Çıkış yap" aria-label="Çıkış yap"></button></div>
+  </div></header>
+  <main class="container">
+    <div class="heading"><h1 id="title"></h1><div class="location"><span data-icon="pin"></span><select id="location" aria-label="Konum"></select></div></div>
+    <div id="pending" role="alert"></div>
+    <div id="metrics"></div>
+    <div class="tools"><div class="field"><span data-icon="search"></span><input type="search" placeholder="Ürün adı, kodu veya barkod" aria-label="Ürün ara" id="search" autocomplete="off"></div>
+      <button class="primary" id="scan"><span data-icon="scan"></span><span>Barkod oku</span></button>
+    </div>
+    <div class="tabs" id="filters"></div>
+    <div id="list"></div>
+    <footer><a href="/etiketler.html" target="_blank" rel="noopener">Örnek barkodlar</a><button id="refresh"><span data-icon="refresh"></span>Yenile</button></footer>
+  </main>
+</div>
+<div id="toast" role="status" hidden></div>
+<dialog id="modal" aria-label="İşlem penceresi"></dialog>
+</body></html>
