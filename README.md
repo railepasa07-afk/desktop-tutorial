@@ -1,34 +1,50 @@
-# Rafiz
+# Rafiz | Mobil depo ve stok takibi
 
-CENG 409 için mobil market stok uygulaması. [Canlı uygulamayı açın](https://rafiz-market-409.sunsetpond514.chatgpt.site) veya [12 örnek etiketi yazdırın](https://rafiz-market-409.sunsetpond514.chatgpt.site/etiketler.html).
+CENG 409 Sistem Analizi ve Tasarımı dönem projesi. Rafiz, marketteki bir ürünün depoda ve satış rafında kaç adet bulunduğunu izler. Bir satış seçili konumdaki miktarı azaltır. Transfer ise iki konum arasındaki toplamı korur.
 
-## Demo
+[Canlı uygulama](https://rafiz-market-409.sunsetpond514.chatgpt.site) · [12 örnek barkod](https://rafiz-market-409.sunsetpond514.chatgpt.site/etiketler.html)
 
-Canlı test hesapları `personel` ve `sorumlu`. Parolalar ekipten özel olarak alınır. Her iki hesap Ana Depo ve Satış Rafı için giriş, çıkış ve transfer yapar. İade Alanı ve gerekçeli sayım düzeltmesi sorumluya aittir. Paylaşılan örnek hesaplara gerçek kişi veya işletme verisi yazmayın.
+Proje bu deponun `rafiz-ceng409` dalındadır. Kodu almak için bu dalı seçin.
 
-1. Satış Rafı’nı seçin. Süt için `MK-101` veya `2900000000018` yazın. Barkod simgesiyle de tarayabilirsiniz.
-2. Ürünü ve bakiyeyi kontrol edip Çıkış sekmesinde miktarı onaylayın. Tarama tek başına hareket oluşturmaz.
-3. Hareketler ekranını kontrol edin. Satış toplamı düşürür, transfer toplamı korur.
+## Test hesapları
 
-## Yerel çalışma
+| Rol | Kullanıcı adı | Yetkiler |
+| --- | --- | --- |
+| Depo personeli | `personel1`, `personel2`, `personel3` | Ana Depo ve Satış Rafı için sorgu, giriş, çıkış ve transfer. Depo sorumlusuna özel mesaj. |
+| Depo sorumlusu | `sorumlu` | Personel işlemlerine ek olarak İade Alanı, gerekçeli sayım ve üç ayrı personel görüşmesi. |
 
-Node.js 22.13 veya üstü gerekir. Doğrulama Node.js 24 ile yapıldı. Harici paket veya npm install gerekmez.
+Canlı test parolaları öğretim elemanına özel kanaldan iletilir. Ortak deneme verilerine gerçek kişi veya işletme bilgisi yazmayın.
+
+## Kısa deneme
+
+1. Satış Rafı’nı seçin. Başka bir ekrandaki süt etiketini kamerayla okutun veya aramaya `MK-101` ya da `2900000000018` yazın.
+2. Ürün kartında konumu ve miktarı kontrol edin. Rafta 8 kutu varsa 3 adet çıkış onaylayın. Kalan 5 kutu kritik eşiktedir. Taramak tek başına stoğu değiştirmez.
+3. Ana Depo’dan Satış Rafı’na 3 adet transfer edin. Açıklamaya “Raf takviyesi” yazın. Hareketler ekranında her iki konumdan aynı işlem numarasını kontrol edin.
+4. Sorumlu hesabıyla müşteri iadesi girin. Ürün İade Alanı’na eklenir. Transfer ve iade açıklaması zorunludur. Sayımda fiziksel toplam ve en az üç karakterlik bir gerekçe girilir.
+5. Ayrı cihaz veya tarayıcı profillerinde personel ve sorumlu hesaplarını açın. Mesajlar bölümünden görüşmeyi deneyin. Diğer açık ekranlar değişiklikleri 2 saniyede bir kontrol eder.
+
+Stok kritik seviyeye indiğinde veya tükendiğinde zil simgesinde uyarı görünür. İzin verilen tarayıcılarda site açıkken sistem bildirimi de alınabilir. Paylaşılan demodaki miktarlar daha önceki işlemlerle değişebilir.
+
+## Yerel çalıştırma
+
+Node.js 24 ile test edildi. En düşük sürüm 22.13’tür. Harici paket kurulumu gerekmez. Özel depoya erişimi olanlar şu komutları kullanabilir.
 
 ```sh
+git clone --branch rafiz-ceng409 --single-branch https://github.com/railepasa07-afk/desktop-tutorial.git rafiz
+cd rafiz
 npm test
 npm start
 ```
 
-Terminalde görünen geçici yerel parolalarla http://localhost:3000 adresini açın. Uygulama kapanınca stoklar `rafiz.sqlite` içinde kalır. Yerel parolalar her başlangıçta değişir. Gerekirse `PERSONEL_PASSWORD` ve `SORUMLU_PASSWORD` değerlerini yerel ortamda ayarlayın. Canlı ve yerel veritabanları ayrıdır. Telefon kamerası için HTTPS kullanın. Yerel testler geçici bir veritabanı kullanır.
+[Yerel uygulamayı açın](http://localhost:3000) ve terminalde üretilen geçici parolalarla giriş yapın. Her başlangıçta yeni parola üretilir. İstenirse PERSONEL1_PASSWORD, PERSONEL2_PASSWORD, PERSONEL3_PASSWORD ve SORUMLU_PASSWORD ortam değişkenleri kullanılabilir. Stok ve mesajlar yerel rafiz.sqlite dosyasında kalır. Telefon kamerası için HTTPS üzerinden canlı adresi kullanın.
 
-## Tasarım ve yayın
+## Tasarım, güvenlik ve doğrulama
 
-Vanilla JavaScript, HTML ve CSS. `web/` arayüzü, `src/worker.js` HTTP uçlarını, `src/auth.js` oturumları, `src/stock.js` iş kurallarını, `drizzle/` SQL şemasını içerir. Sunucuda Cloudflare Workers ve D1, yerelde Node.js ile SQLite kullanılır. Başlangıç verisi ilk başarılı girişte yüklenir.
+- Tarayıcı tarafında HTML, CSS ve JavaScript kullanılır. Arayüz web/ dizinindedir. Sunucu Cloudflare Workers üzerinde çalışır. Cloudflare D1 kalıcı veriyi saklar. Yerel eşdeğeri SQLite’tır.
+- src/auth.js kimlik doğrulama ve oturumları, src/stock.js stok kurallarını, src/communication.js özel görüşmeleri ve okundu bilgisini yönetir. SQL şemaları drizzle/ dizinindedir.
+- Stok, açılış miktarı ve hareketlerden hesaplanır. Benzersiz işlem numarası tekrarı, sürüm kontrolü eski veriye dayalı satışı engeller. Kayıt yanıtı kaybolursa aynı sekmedeki “Tekrar dene” düğmesini kullanın.
+- npm test ayrı veritabanlarında 21 senaryoyu sınar. Bunlara eşzamanlı satış, hatalı barkod, transfer, iade, mesaj gizliliği, bildirimler ve eski kayıtların korunması dahildir.
+- npm run build, dist/server/index.js dosyasını üretir. Canlı yayın ChatGPT Sites üzerinden yapılır. GitHub’a kod göndermek otomatik dağıtım başlatmaz.
+- Sunucuda DB adlı D1 bağlantısı ve PERSONEL1_HASH, PERSONEL2_HASH, PERSONEL3_HASH, SORUMLU_HASH sırları kullanılır. Bunlar src/auth.js içindeki verifier işlevinin ürettiği tuzlu PBKDF2-SHA-256 doğrulama değerleridir. Parolaları, doğrulama değerlerini veya veritabanını depoya eklemeyin.
 
-`npm run build` tek Worker modülü üretir. Canlı sürüm ChatGPT Sites üzerinden dağıtıldı. GitHub’a kopyalama otomatik dağıtım yapmaz. Yeni kurulumda kendi Sites projenizi ve DB adlı D1 bağını kullanın. Şemayı ilk yayında uygulayın. Sunucu sırları PERSONEL_HASH ve SORUMLU_HASH, rastgele yüksek entropili demo parolalarının kullanıcı adı, iki nokta ve parolanın birleşiminden alınan SHA-256 özetleridir. Sırları, gerçek parolaları veya yerel veritabanını depoya eklemeyin.
-
-## Tutarlılık
-
-Bakiye açılış miktarından, kaynak hareketlerinin işaretli farklarından ve gelen transferlerden hesaplanır. Tek transfer kaydı iki konumu aynı anda etkiler. Sunucu oturumu, konum iznini, sürümü ve miktarı denetler. Benzersiz işlem numarası tekrarları önler. Yanıt kaybolduğunda aynı sekmedeki Tekrar dene düğmesini kullanın. Sekme kapandıysa önce geçmişi kontrol edin.
-
-Katalog sabittir ve paket birimi adettir. Konum başına ürün sınırı 9.999 adettir. Arayüz son 250 yetkili hareketi listeler. Ödeme sistemi, üretim kullanıcı yönetimi ve çevrimdışı kayıt kapsam dışıdır.
+Katalog 12 örnek üründen oluşur. Miktarlar tam paket adedidir. Konum başına üst sınır 9.999 adettir. Arayüz son 250 yetkili hareketi ve görüşme başına son 150 mesajı gösterir. Ödeme ve çevrimdışı satış kapsam dışındadır.
