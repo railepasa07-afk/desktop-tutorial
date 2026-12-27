@@ -106,6 +106,7 @@ function openChat(peer){
 }
 $('chat').onclick=()=>openChat()
 function change(history){
+  comm.leave()
   chatMode=false;$('messenger').hidden=true;$('warehouse').hidden=false;$('chat').classList.remove('active')
   historyMode=history;filter='all';byKind=byUser='';$('search').value='';render()
   load().catch(e=>toast(describe(e)))

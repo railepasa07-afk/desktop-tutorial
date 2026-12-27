@@ -8,6 +8,30 @@ const avatar=user=>`<span class="portrait">${user==='sorumlu'?'DS':'P'+user.slic
 export function communication({api,dialog,load,toast,describe,modal,openChat,active}){
   let data,peer,session=0,reading=new Set(),drafts=new Map(),retries=new Map()
   const draft=$('draft'),thread=$('thread')
+  const dashboard=$('dashboard'),viewport=window.visualViewport
+  let followLast=true
+  // iOS'ta ekran klavyesi görsel alanı küçültür, 100dvh değişmeyebilir.
+  function fitChat(){
+    if(!active())return
+    const h=viewport?.height||window.innerHeight
+    dashboard.style.setProperty('--chat-height',h+'px')
+    dashboard.style.setProperty('--chat-top',Math.max(0,viewport?.offsetTop||0)+'px')
+    dashboard.classList.toggle('chat-compact',h<540)
+    dashboard.classList.toggle('chat-short',h<290&&window.innerHeight-h>90)
+  }
+  function leave(){
+    dashboard.classList.remove('chat-open','chat-compact','chat-short')
+    dashboard.style.removeProperty('--chat-height')
+    dashboard.style.removeProperty('--chat-top')
+  }
+  viewport?.addEventListener('resize',fitChat)
+  viewport?.addEventListener('scroll',fitChat)
+  window.addEventListener('resize',fitChat)
+  if(window.ResizeObserver){
+    new ResizeObserver(()=>{
+      if(active()&&followLast)thread.scrollTop=thread.scrollHeight
+    }).observe(thread)
+  }
   const unread=sender=>data.messages.filter(m=>!m.seen&&m.recipient===data.user.username&&(!sender||m.sender===sender))
   const chatVisible=()=>active()&&!document.hidden&&!modal.open
   const optKey=()=> 'rafiz:notifications:'+data.user.username
@@ -16,6 +40,7 @@ export function communication({api,dialog,load,toast,describe,modal,openChat,act
     el.textContent=short(n);el.hidden=!n
   }
   function reset(){
+    leave()
     session++;data=null;peer=null;draft.value='';draft.disabled=$('sendChat').disabled=false
     for(const id of ['notices','thread','msgError','chatTop','peers'])$(id).replaceChildren()
     reading=new Set();drafts=new Map();retries=new Map()
@@ -109,7 +134,11 @@ export function communication({api,dialog,load,toast,describe,modal,openChat,act
     }catch{ /* Bir sonraki kontrolde yeniden denenir. */ }
     finally{group.delete(person)}
   }
-  thread.onscroll=markRead
+  thread.onscroll=()=>{
+    if(!active())return
+    followLast=thread.scrollHeight-thread.scrollTop-thread.clientHeight<60
+    markRead()
+  }
   modal.addEventListener('close',()=>{if(data)markRead()})
   function drawChat(changed=false){
     const peers=$('peers')
@@ -121,16 +150,18 @@ export function communication({api,dialog,load,toast,describe,modal,openChat,act
     peers.querySelectorAll('button').forEach(b=>b.onclick=()=>open(b.dataset.peer))
     $('chatTop').innerHTML=avatar(peer)+`<div><b>${title(peer)}</b><small>${icon('lock')}Özel görüşme</small></div>`
     const rows=data.messages.filter(m=>m.sender===peer||m.recipient===peer)
-    const bottom=changed||thread.scrollHeight-thread.scrollTop-thread.clientHeight<60
+    if(changed)followLast=true
     const html=rows.map(m=>{
       const mine=m.sender===data.user.username
       return `<div class="bubble ${mine?'mine':'theirs'}"><p>${esc(m.body)}</p><small>${time(m.created)}${mine?(m.seen?' · Okundu':' · Gönderildi'):''}</small></div>`
     }).join('')||`<div class="empty">${icon('chat')}<h3>Henüz mesaj yok</h3><p>${title(peer)} ile ilk konuşmayı başlatın.</p></div>`
     if(thread.innerHTML!==html)thread.innerHTML=html
-    if(bottom)thread.scrollTop=thread.scrollHeight
+    if(followLast)thread.scrollTop=thread.scrollHeight
     markRead()
   }
   function open(person){
+    dashboard.classList.add('chat-open')
+    fitChat()
     if(peer)drafts.set(peer,draft.value)
     peer=person||peer||unread().at(-1)?.sender||data.peers[0]
     draft.value=drafts.get(peer)||''
@@ -156,13 +187,16 @@ export function communication({api,dialog,load,toast,describe,modal,openChat,act
       retries.delete(recipient);drafts.delete(recipient)
       if(recipient===peer)draft.value=''
       await load().catch(()=>{})
-      if(session===run&&recipient===peer)thread.scrollTop=thread.scrollHeight
+      if(session===run&&recipient===peer){
+        followLast=true
+        thread.scrollTop=thread.scrollHeight
+      }
     }catch(err){
       if(session===run)$('msgError').textContent=describe(err)
     }finally{
       if(session===run){
         draft.disabled=$('sendChat').disabled=false
-        if(peer===recipient&&chatVisible())draft.focus()
+        if(peer===recipient&&chatVisible())draft.focus({preventScroll:true})
       }
     }
   }
@@ -179,5 +213,5 @@ export function communication({api,dialog,load,toast,describe,modal,openChat,act
     if(active())drawChat()
     if(modal.open&&$('alertList'))alertsList()
   }
-  return {update,reset,open,focus:markRead}
+  return {update,reset,open,leave,focus:markRead}
 }

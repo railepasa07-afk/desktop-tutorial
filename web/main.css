@@ -114,11 +114,12 @@ dialog{padding:17px;max-height:95dvh}.actionbar{margin-bottom:10px}label,.label{
 #peers .counter{margin-left:auto}
 .portrait{background:#dff2e7;border-radius:50%;font-weight:bold;color:var(--green);width:40px;height:40px;justify-content:center;font-size:.94rem;flex:none}
 #peers [aria-pressed=true] .portrait{background:var(--green);color:white}
-.conversation{flex:1;min-width:0;display:flex;flex-direction:column}
+.conversation{flex:1 1 0px;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+#chatTop,#msgError,#composer,.bubble{flex:none}
 #chatTop{display:flex;align-items:center;gap:13px;padding:16px 22px;border-bottom:1px solid var(--border)}
 #chatTop small{display:flex;align-items:center;gap:5px;margin-top:3px;font-size:.82rem}
 #chatTop svg{width:14px;height:14px}
-#thread{background:#f6faf8;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:12px;padding:22px;overscroll-behavior:contain}
+#thread{background:#f6faf8;overflow-y:auto;flex:1 1 0px;min-height:0;display:flex;flex-direction:column;gap:12px;padding:22px;overscroll-behavior:contain}
 #thread .empty{margin:auto;padding:16px 5px;line-height:1.4}
 #thread .empty>svg{color:var(--green);width:38px;height:38px}
 .bubble{max-width:min(84%,565px);border:1px solid var(--border);padding:11px 15px;align-self:flex-start;border-radius:15px 15px 15px 4px;background:white}
@@ -139,7 +140,7 @@ nav{order:3;width:100%;gap:4px}nav button{flex:1;padding:0 6px;gap:6px}
 #peers{flex-basis:29%;padding:10px}#peers button{padding:9px;gap:8px}
 }
 @media(max-width:730px){
-#chatPanel{flex-direction:column;min-height:370px;height:calc(100dvh - 209px);border-radius:15px}
+#chatPanel{flex-direction:column;height:calc(100dvh - 209px);border-radius:15px}
 #peers{flex:0 0 auto;flex-direction:row;border:0;border-bottom:1px solid var(--border);padding:6px;gap:3px}
 #peers button{flex:1;justify-content:center;padding:0 2px;font-size:.88rem;min-width:0}
 #peers .portrait{display:none}
@@ -168,4 +169,25 @@ nav{gap:1px}#who{font-size:.875rem}
 nav button>span[data-icon]{display:none}.brand{font-size:1.29rem}
 #bell,#logout{width:36px}#who{font-size:.82rem}
 .quick{gap:2px}.quick button{padding:0 3px}
+}
+
+/* Klavye ve tarayıcı çubukları açıkken yalnızca mesaj geçmişi kayar. */
+@media(max-width:730px), (pointer:coarse) and (max-height:540px){
+  #dashboard.chat-open{
+    position:fixed;inset:var(--chat-top,0px) 0 auto;
+    height:var(--chat-height,100dvh);display:flex;flex-direction:column;
+    padding-bottom:max(8px,env(safe-area-inset-bottom));overflow-y:auto
+  }
+  #dashboard.chat-open>header,#messenger .heading{flex:none}
+  #messenger{display:flex;flex-direction:column;margin:0 auto;min-height:0;flex:1 1 0px}
+  #chatPanel{height:auto;min-height:0;flex:1 1 0px;margin-bottom:0}
+  #draft{resize:none;font-size:1rem}
+  .chat-compact #messenger .heading,.chat-compact header .brand,.chat-compact .account{display:none}
+  .chat-compact header .bar{padding:3px 0}
+  .chat-compact #chatTop{padding:6px 12px}
+  .chat-compact #chatTop small,.chat-compact #chatTop .portrait{display:none}
+  .chat-compact #composer{padding:6px 9px}
+  .chat-compact #draft{max-height:74px}
+  .chat-compact #thread{padding-block:8px}
+  .chat-short>header,.chat-short #peers{display:none}
 }
