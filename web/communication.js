@@ -56,7 +56,7 @@ export function communication({api,dialog,load,toast,describe,modal,openChat,act
     setTimeout(()=>el.remove(),6500)
   }
   function alertDetails(a){
-    const p=data.stock.find(p=>p.sku===a.sku&&p.location===a.location)
+    const p=data.stock.concat(data.archived||[]).find(p=>p.sku===a.sku&&p.location===a.location)
     const location=data.locations.find(l=>l.id===a.location).name
     return {label:a.qty===0?'Stok tükendi':'Kritik stok',body:`${p.name} · ${location} · ${a.qty} adet`}
   }

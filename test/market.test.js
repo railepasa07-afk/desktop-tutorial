@@ -235,7 +235,7 @@ test('T21 Önceki kullanıcı ve stok hareketi korunurken eski girişler kapanı
     const db=openDb(file)
     db.prepare("INSERT INTO users VALUES('personel','personel')").run()
     db.prepare("INSERT INTO locations VALUES(1,'Ana Depo')").run()
-    db.prepare("INSERT INTO products VALUES('MK-101','2900000000018','Tam Yağlı Süt 1 L','Süt ürünleri','milk')").run()
+    db.prepare("INSERT INTO products(sku,barcode,name,category,icon) VALUES('MK-101','2900000000018','Tam Yağlı Süt 1 L','Süt ürünleri','milk')").run()
     db.prepare("INSERT INTO inventory VALUES('MK-101',1,'A-01',24,5)").run()
     db.prepare("INSERT INTO movements(request_id,username,sku,location,kind,amount,was,delta,note,created) VALUES('old','personel','MK-101',1,'out',3,24,-3,'',1)").run()
     db.close()
@@ -249,5 +249,104 @@ test('T21 Önceki kullanıcı ve stok hareketi korunurken eski girişler kapanı
     const response=await worker.fetch(new Request('https://demo.test/api/state',{headers:{cookie:'rafiz_sid='+sid+'; rafiz_v2='+sid}}),env)
     assert.equal(response.status,401)
     env.DB.close()
+  }finally{rmSync(dir,{recursive:true,force:true})}
+})
+
+const spec=(options={})=>({action:'add',name:'Portakal suyu 1 L',category:'İçecek',
+  opening:8,minimum:3,key:crypto.randomUUID(),...options})
+const remove=sku=>({action:'remove',sku})
+
+test('T22 Otomatik EAN-13, SVG etiketi, üç konum ve personelde satış',async()=>{
+  const {staff,manager}=await demo()
+  const before=await staff.state()
+  const p=await manager.api('product',spec())
+  assert.equal(p.sku,'MK-113')
+  assert.match(p.barcode,/^290\d{10}$/)
+  assert.ok(!catalog.some(x=>x.barcode===p.barcode))
+  const {tag}=await import('../web/tag.js')
+  const svg=tag(p),pixels=Array(476).fill(255)
+  for(const bar of svg.matchAll(/<rect x="(\d+)"/g)){
+    const x=Number(bar[1])*4
+    pixels.fill(0,x,x+4)
+  }
+  assert.equal(decodeLine(pixels),p.barcode)
+  assert.equal(decodeLine(pixels.reverse()),p.barcode)
+  assert.ok(!tag({...p,name:'<script>'}).includes('<script>'))
+  const next=await staff.api('state?since='+before.revision)
+  assert.deepEqual(next.stock.filter(x=>x.barcode===p.barcode).map(x=>x.qty),[8,0])
+  assert.deepEqual((await manager.state()).stock.filter(x=>x.sku===p.sku).map(x=>x.minimum),[3,3,0])
+  assert.equal((await staff.post({sku:p.sku,amount:5})).after,3)
+  assert.equal((await manager.state()).alerts[0].sku,p.sku)
+})
+
+test('T23 Yetki, ad, miktar ve eşik denetimi',async()=>{
+  const {staff,manager,client}=await demo()
+  await client().api('product',spec(),401)
+  await staff.api('product',spec(),403)
+  await staff.api('product',remove('MK-101'),403)
+  for(const changes of [{name:'  '},{name:'x'.repeat(71)},{opening:-1},{opening:0.3},{minimum:10000}]){
+    await manager.api('product',spec(changes),400)
+  }
+  await manager.api('product',spec({name:catalog[0].name}),409)
+  assert.equal((await staff.state()).stock.length,24)
+})
+
+test('T24 Kalan stok kaldırmayı engeller, geçmiş ve uyarı korunur',async()=>{
+  const {staff,manager}=await demo()
+  const {sku,barcode}=await manager.api('product',spec())
+  await manager.api('product',remove(sku),409)
+  const move=await manager.post({sku,kind:'move',amount:8,destination:2,note:'Raf takviyesi'})
+  await manager.api('product',remove(sku),409)
+  const sale=await staff.post({sku,location:2,amount:8,version:move.id})
+  const before=await staff.state()
+  await manager.api('product',remove(sku))
+  const after=await staff.api('state?since='+before.revision)
+  assert.ok(!after.stock.some(p=>p.sku===sku))
+  assert.equal(after.archived.find(p=>p.sku===sku).barcode,barcode)
+  assert.equal(after.history[0].id,sale.id)
+  assert.equal(after.alerts[0].sku,sku)
+  await staff.post({sku,kind:'in',version:move.id},404)
+  const added=await manager.api('product',spec())
+  assert.notEqual(added.barcode,barcode)
+  assert.notEqual(added.sku,sku)
+})
+
+test('T25 Eşzamanlı ürünler ve aynı isteğin yeniden gönderilmesi',async()=>{
+  const {manager}=await demo()
+  const a=spec(),b=spec({name:'Elma suyu 1 L'})
+  const [one,two,again]=await Promise.all([a,b,a].map(x=>manager.api('product',x)))
+  assert.deepEqual(one,again)
+  assert.notEqual(one.barcode,two.barcode)
+  await manager.api('product',{...a,opening:0},409)
+  await manager.api('product',spec(),409)
+  assert.equal((await manager.state()).stock.length,42)
+})
+
+test('T26 İade Alanı ve kaldırmayla eşzamanlı giriş',async()=>{
+  const {manager,staff}=await demo()
+  const {sku}=await manager.api('product',spec({opening:0}))
+  const ret=await manager.post({sku,kind:'return',location:3,note:'Hasar'})
+  await manager.api('product',remove(sku),409)
+  await manager.post({sku,kind:'out',location:3,note:'İmha',version:ret.id})
+  const [a,b]=await Promise.all([manager.api('product',remove(sku),[200,409]),staff.post({sku,kind:'in'},[200,404])])
+  assert.ok((a===200&&b===404)||(a===409&&b===200))
+  const state=await staff.state()
+  assert.ok(state.archived.every(p=>p.qty===0))
+  assert.equal(state.stock.some(p=>p.sku===sku&&p.qty===3),b===200)
+})
+
+test('T27 Ürün, barkod ve arşiv veritabanı yeniden açıldığında korunur',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'rafiz-')),file=join(dir,'products.sqlite')
+  try{
+    const a=await demo(file)
+    const {sku,barcode}=await a.manager.api('product',spec())
+    const old=await a.manager.api('product',spec({name:'Elma',opening:0}))
+    await a.manager.api('product',remove(old.sku))
+    a.env.DB.close()
+    const b=await demo(file)
+    const state=await b.staff.state()
+    assert.equal(state.stock.find(x=>x.sku===sku).barcode,barcode)
+    assert.ok(state.archived.some(x=>x.sku===old.sku))
+    b.env.DB.close()
   }finally{rmSync(dir,{recursive:true,force:true})}
 })

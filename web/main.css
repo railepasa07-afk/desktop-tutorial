@@ -191,3 +191,34 @@ nav button>span[data-icon]{display:none}.brand{font-size:1.29rem}
   .chat-compact #thread{padding-block:8px}
   .chat-short>header,.chat-short #peers{display:none}
 }
+
+/* Ürün yönetimi ve tek etiket */
+#addProduct{border:1px solid #9bc4b4;color:var(--green);background:white;gap:6px}
+#addProduct:hover,.download:hover{background:#e8f6ee}
+#newProduct input{border:1px solid #cedbd5}
+#newProduct .primary{margin-top:16px;width:100%}
+.catalogHelp{margin-top:14px;font-size:.92rem}
+.product h3,.event b,.removeName,#tag h3,.alarm p,article b{overflow-wrap:anywhere}
+.productActions,.tagActions{display:flex;align-items:center;gap:8px;margin-top:16px}
+.productActions{border-top:1px solid var(--border);padding-top:9px;justify-content:space-between}
+.productActions button{padding:0 6px;font-size:.92rem;color:var(--green)}
+#removeProduct{color:var(--red)}
+.stockSummary{margin:15px 0;border-radius:14px;background:var(--bg);padding:10px 15px;line-height:2}
+.tagActions>*{flex:1;min-height:50px;font-size:.95rem;padding:0 6px}
+.download,#cancelRemove{justify-content:center;font-weight:600;border-radius:12px;color:var(--green);border:1px solid #a9ccbe;text-decoration:none}
+.danger{background:var(--red);color:white}.danger:hover{background:#86291e}
+#tag{text-align:center;padding:18px 6px 7px;border-radius:14px;border:1px dashed #a5bfb5}
+#tag small{display:block;margin-top:6px}
+#tag svg{display:block;width:100%;height:auto;margin-top:10px}
+@media(max-width:730px){
+ .tools:has(#addProduct:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .tools:has(#addProduct:not([hidden])) .field{grid-column:1/-1}
+ .tools:has(#addProduct:not([hidden])) button{min-height:44px;font-size:.92rem;padding:0 4px}
+ .tools:has(#addProduct:not([hidden])) #scan span:last-child{display:inline-flex}
+}
+@media print{
+ body:has(#tag):has(dialog[open])>*:not(dialog),dialog:has(#tag)>*:not(#tag){display:none!important}
+ dialog[open]:has(#tag){position:static;width:70mm;max-height:none;margin:0;padding:0;overflow:visible}
+ dialog:has(#tag)::backdrop{background:none;backdrop-filter:none}
+ #tag{color:black;border:none}
+}

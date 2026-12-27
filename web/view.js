@@ -1,4 +1,5 @@
 const paths={
+  plus:'M12 4v16M4 12h16',
   bell:'M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7M10 20q2 3 4 0M12 2v1',
   chat:'M21 12a9 9 0 0 1-9 9q-2 0-4-1l-5 1 1-5a9 9 0 1 1 17-4M8 10h8m-8 4h5',
   tick:'m5 12 4 4L19 6',
@@ -20,10 +21,11 @@ const paths={
 export const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`
 export const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 export const labels={out:'Çıkış',in:'Giriş',move:'Transfer',return:'İade',count:'Sayım'}
-const colors={milk:'#5395cf',rice:'#54997f',oil:'#90aa35',coffee:'#9e5536',pasta:'#e77d50',water:'#48998d',lentil:'#d75734',honey:'#e49e28',tea:'#aa463e',egg:'#c99763',yogurt:'#4286b4',flour:'#8d78bc'}
+const colors={box:'#2b856f',milk:'#5395cf',rice:'#54997f',oil:'#90aa35',coffee:'#9e5536',pasta:'#e77d50',water:'#48998d',lentil:'#d75734',honey:'#e49e28',tea:'#aa463e',egg:'#c99763',yogurt:'#4286b4',flour:'#8d78bc'}
 function art(key){
   const c=colors[key]
   const shapes={
+    box:'<path d="M5 13 24 4l19 9v21L24 44 5 34z"/><path d="M5 13l19 9 19-9M24 22v22M15 9l19 9v8" fill="none" stroke="white" stroke-width="2"/>',
     milk:'<path d="M13 14l7-8h12l4 8v29H13z" fill="#fff"/><path d="M13 14l7-8h12l4 8zm0 16q6-6 12-1t11-1v15H13zM20 3h12v4H20z"/><path d="M29 14l3-7 4 7v29h-7" opacity=".35"/><circle cx="22" cy="21" r="4"/>',
     oil:'<path d="M20 4h9v10q6 2 6 9v21H14V23q0-7 6-9z"/><path d="M19 3h11v5H19" fill="#344f38"/><path d="M14 22h21v16H14z" fill="#ffdf76"/><ellipse cx="25" cy="30" rx="4" ry="6"/>',
     egg:'<path fill="#fff" d="M8 30q4-30 12-11 6-18 13 0 9-10 9 11z"/><path d="M4 25h40l-4 13H8z"/><path d="M4 27h40" stroke="#fff" stroke-width="3"/>',

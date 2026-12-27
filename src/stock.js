@@ -3,7 +3,7 @@ import {fail} from './auth.js'
 
 // Tek kayıt hem kaynak düşümünü hem hedef artışını temsil eder.
 // Sürüm, ürünün bu konuma dokunan son hareketinin sıra numarasıdır.
-const balance=`SELECT i.*,
+export const balance=`SELECT i.*,
   i.opening+COALESCE(SUM(CASE WHEN m.location=i.location THEN m.delta ELSE m.amount END),0) AS qty,
   COALESCE(MAX(m.id),0) AS version
   FROM inventory i LEFT JOIN movements m ON m.sku=i.sku AND (m.location=i.location OR m.destination=i.location)
@@ -16,15 +16,16 @@ export async function state(db,user,since){
   const head=await q(`WITH actor AS (SELECT ? AS name)
     SELECT (SELECT COALESCE(MAX(id),0) FROM movements m WHERE EXISTS
       (SELECT 1 FROM access a WHERE a.username=actor.name AND (a.location=m.location OR a.location=m.destination))) AS stock,
+      (SELECT COUNT(*) FROM products) AS total, (SELECT SUM(archived) FROM products) AS removed,
       (SELECT COALESCE(MAX(id),0) FROM messages WHERE sender=actor.name OR recipient=actor.name) AS chat,
       (SELECT COUNT(*) FROM messages WHERE seen=0 AND (sender=actor.name OR recipient=actor.name)) AS unread,
       COALESCE((SELECT through_id FROM alert_reads WHERE username=actor.name),0) AS alertSeen FROM actor`).first()
-  const revision=[who,head.stock,head.chat,head.unread,head.alertSeen].join('.')
+  const revision=[who,head.stock,head.total,head.removed,head.chat,head.unread,head.alertSeen].join('.')
   if(revision===since)return {unchanged:true}
   const peers=contacts(user)
   const [locations,rows,actions,alerts,...threads]=await db.batch([
     q('SELECT l.* FROM locations l JOIN access a ON a.location=l.id WHERE a.username=? ORDER BY l.id'),
-    q(`WITH b AS (${balance}) SELECT b.*,p.name,p.category,p.barcode,p.icon FROM b
+    q(`WITH b AS (${balance}) SELECT b.*,p.name,p.category,p.barcode,p.icon,p.archived FROM b
       JOIN products p ON p.sku=b.sku JOIN access a ON a.location=b.location
       WHERE a.username=? ORDER BY b.location,p.sku`),
     q(`SELECT m.id,m.sku,m.username,CASE WHEN m.location=3 AND m.kind='in' THEN 'return' ELSE m.kind END AS kind,
@@ -45,7 +46,8 @@ export async function state(db,user,since){
       WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?) ORDER BY id DESC LIMIT 150`)
       .bind(who,peer,peer,who))
   ])
-  return {user,revision,locations:locations.results,stock:rows.results,history:actions.results,
+  return {user,revision,locations:locations.results,stock:rows.results.filter(p=>!p.archived),
+    archived:rows.results.filter(p=>p.archived),history:actions.results,
     peers,messages:threads.flatMap(t=>t.results).sort((a,b)=>a.id-b.id),
     alertSeen:head.alertSeen,alerts:alerts.results}
 }
@@ -61,7 +63,7 @@ export async function record(db,user,input){
   const kind=isReturn?'in':input.kind
   const note=typeof input.note==='string'?input.note.trim():''
   if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(key)||typeof key!=='string'||
-    typeof sku!=='string'||!/^MK-\d{3}$/.test(sku)||!['in','out','move','count'].includes(kind)||
+    typeof sku!=='string'||!/^MK-\d{3,10}$/.test(sku)||!['in','out','move','count'].includes(kind)||
     !Number.isSafeInteger(location)||!Number.isSafeInteger(version)||version<0)
     fail(400,'Ürün, işlem ve konum bilgilerini kontrol edin.')
   if(kind==='count'&&user.role!=='sorumlu') fail(403,'Sayımı yalnızca depo sorumlusu düzeltebilir.')
@@ -86,7 +88,7 @@ export async function record(db,user,input){
       CASE k WHEN 'in' THEN n WHEN 'count' THEN n-s.qty ELSE -n END,t.qty,?,?
     FROM form JOIN b s ON s.sku=? AND s.location=?
     LEFT JOIN b t ON t.location=dest AND t.sku=s.sku
-    WHERE s.version=? AND
+    WHERE s.version=? AND EXISTS (SELECT 1 FROM products WHERE sku=s.sku AND archived=0) AND
       (k NOT IN ('move','out') OR s.qty>=n) AND
       (k<>'in' OR s.qty+n<=9999) AND (k<>'move' OR t.qty+n<=9999) AND
       EXISTS (SELECT 1 FROM access WHERE username=who AND location=s.location) AND
@@ -102,7 +104,7 @@ export async function record(db,user,input){
       fail(409,'Bu işlem numarası başka bir kayıt için kullanıldı.')
     return {...receipt(old),repeated:true}
   }
-  const current=await db.prepare(`WITH b AS (${balance}) SELECT * FROM b WHERE sku=? AND location=?`).bind(sku,location).first()
+  const current=await db.prepare(`WITH b AS (${balance}) SELECT b.* FROM b JOIN products p ON p.sku=b.sku WHERE b.sku=? AND b.location=? AND p.archived=0`).bind(sku,location).first()
   if(!current) fail(404,'Ürün bu konumda bulunamadı.')
   if(current.version!==version) fail(409,'Stok değişti. Güncel miktarı kontrol edip yeniden onaylayın.')
   if(['out','move'].includes(kind)&&amount>current.qty)fail(409,'Yetersiz stok. Kullanılabilir miktar '+current.qty+' adet.')

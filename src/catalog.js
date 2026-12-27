@@ -1,6 +1,6 @@
 // Tüm etiketler örnek veridir. EAN-13 son basamağı ilk 12 haneden türetilir.
-function ean(n) {
-  const base = '29000000' + String(n).padStart(4,'0')
+export function ean(n) {
+  const base = '290' + String(n).padStart(9,'0')
   const sum = [...base].reduce((s,d,i)=>s+Number(d)*(i%2?3:1),0)
   return base + (10-sum%10)%10
 }
@@ -36,7 +36,7 @@ export async function seed(db) {
     for (const user of i<2?accounts:['sorumlu']) add('access VALUES (?,?)',user,i+1)
   })
   catalog.forEach(({sku,barcode,name,category,icon,main,shelf,minimum},i)=>{
-    add('products VALUES (?,?,?,?,?)',sku,barcode,name,category,icon)
+    add('products(sku,barcode,name,category,icon) VALUES (?,?,?,?,?)',sku,barcode,name,category,icon)
     ;[main,shelf,0].forEach((opening,j)=>{
       const bin='ASI'[j]+'-'+String(i+1).padStart(2,'0')
       add('inventory VALUES (?,?,?,?,?)',sku,j+1,bin,opening,j===2?0:minimum)

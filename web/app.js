@@ -1,3 +1,4 @@
+import {productTools} from './catalog.js'
 import {icon,esc,labels,product,badge,low,fold} from './view.js'
 import {communication} from './communication.js'
 import {startCamera} from './barcode.js'
@@ -9,6 +10,7 @@ let data,place=1,historyMode=false,filter='all',byKind='',byUser='',timer,busy=f
 const here=id=>data.locations.find(l=>l.id===id)?.name||'Diğer konum'
 const stock=()=>data.stock.filter(p=>p.location===place)
 const find=sku=>stock().find(p=>p.sku===sku)
+const past=sku=>find(sku)||data.archived?.find(p=>p.sku===sku&&p.location===place)
 const options=(rows,selected)=>rows.map(([v,label])=>`<option value="${esc(v)}" ${v===selected?'selected':''}>${esc(label)}</option>`).join('')
 const pendingKey=()=> 'rafiz:'+data.user.username
 function toast(msg){
@@ -60,11 +62,13 @@ async function load(background=false){
       $('location').innerHTML=options(data.locations.map(l=>[l.id,l.name]),place)
       $('login').hidden=true;$('dashboard').hidden=false
     }
-    if(!prev||!background||prev.revision.split('.')[1]!==data.revision.split('.')[1]){
+    if(!prev||!background||prev.revision.split('.').slice(1,4).join('.')!==data.revision.split('.').slice(1,4).join('.')){
       render()
       if(modal.open&&formSnapshot&&$('action')){
         const p=data.stock.find(it=>it.sku===formSnapshot.sku&&it.location===formSnapshot.location)
-        if(p.version!==formSnapshot.version){
+        if(!p){
+          modal.close();toast('Bu ürün katalogdan kaldırıldı.')
+        }else if(p.version!==formSnapshot.version){
           $('error').textContent='Stok değişti. Güncel miktar '+p.qty+' adet. Ürünü yeniden açıp kontrol edin.'
           $('action').querySelector('button.primary').disabled=true
         }else $('amount').dispatchEvent(new Event('input'))
@@ -127,6 +131,7 @@ function render(){
   $('inventory').classList.toggle('active',!chatMode&&!historyMode)
   $('history').classList.toggle('active',!chatMode&&historyMode)
   $('metrics').hidden=historyMode;$('scan').hidden=historyMode
+  $('addProduct').hidden=historyMode||data.user.role!=='sorumlu'
   const products=stock()
   const metrics=[['box','Ürün çeşidi',products.length],['stack','Toplam adet',products.reduce((n,p)=>n+p.qty,0)],['alert','Kritik stok',products.filter(low).length]]
   $('metrics').innerHTML=metrics.map(([i,t,n])=>`<div class="metric"><span>${icon(i)}</span><small>${t}</small><b>${n}</b></div>`).join('')
@@ -149,14 +154,14 @@ function drawList(){
   const list=$('list')
   list.className=historyMode?'':'grid'
   if(historyMode){
-    const rows=data.history.filter(h=>(h.location===place||h.destination===place)&&matches(find(h.sku))
+    const rows=data.history.filter(h=>(h.location===place||h.destination===place)&&matches(past(h.sku))
       &&(!byKind||byKind===h.kind)&&(!byUser||byUser===h.username))
     list.innerHTML=rows.map(h=>{
       const d=h.destination===place?h.amount:h.delta
       const prev=h.destination===place?h.target_was:h.was
       const details=(h.destination?here(h.location)+' → '+here(h.destination):here(place))
       const date=new Date(h.created).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'})
-      return `<article class="event"><div class="row"><b>${labels[h.kind]} · ${esc(find(h.sku).name)}</b>
+      return `<article class="event"><div class="row"><b>${labels[h.kind]} · ${esc(past(h.sku).name)}</b>
         <strong class="qty">${d>0?'+':''}${d} adet</strong></div>
         <p>${details} &nbsp; ${prev} → ${prev+d} adet</p>
         <small>#${h.id} &nbsp; ${esc(h.username)} · ${date}</small>${h.note?'<p>'+esc(h.note)+'</p>':''}</article>`
@@ -179,6 +184,7 @@ function dialog(title,html){
   modal.innerHTML=`<div class="actionbar"><h2>${title}</h2><button id="close" aria-label="Kapat">${icon('close')}</button></div>${html}`
   $('close').onclick=()=>modal.close()
   if(!modal.open)modal.showModal()
+  modal.scrollTop=0
 }
 modal.oncancel=e=>{if(busy)e.preventDefault()}
 function showPending(){
@@ -216,6 +222,7 @@ function openProduct(sku,kind='out'){
   if(sessionStorage.getItem(pendingKey()))return toast('Önce bekleyen işlemin sonucunu kontrol edin.')
   const roles=data.user.role==='sorumlu'
   const p=kind==='return'?data.stock.find(r=>r.sku===sku&&r.location===3):find(sku)
+  if(!p)return toast('Ürün artık katalogda yok.')
   formSnapshot=p
   const required=kind==='count'||kind==='move'||p.location===3
   const allowed=k=>(k!=='count'&&k!=='return'||roles)&&!(place===3&&k==='in')
@@ -234,6 +241,7 @@ function openProduct(sku,kind='out'){
     <input id="note" maxlength="160" ${required?'required':''} placeholder="${({out:'Örn. Kasa satışı',in:'Örn. Mal kabul',move:'Örn. Raf takviyesi',return:'Örn. Hasarlı ambalaj',count:'Örn. Kırık ambalaj'})[kind]}">
     <div id="result" aria-live="polite"></div><div id="error" role="alert"></div>
     <button class="primary" type="submit">${({out:'Çıkışı onayla',in:'Girişi onayla',move:'Transferi onayla',return:'İadeyi onayla',count:'Sayımı kaydet'})[kind]}</button></form>`)
+  productsUI.controls(p,roles)
   modal.querySelectorAll('[data-kind]').forEach(btn=>btn.onclick=()=>openProduct(sku,btn.dataset.kind))
   const amt=$('amount'),min=kind==='count'?0:1
   function check(){
@@ -268,6 +276,30 @@ function openProduct(sku,kind='out'){
       amount:Number(amt.value),version:p.version,note,key:crypto.randomUUID()})
   }
 }
+async function saveProduct(payload){
+  if(busy||data?.user.role!=='sorumlu')return
+  busy=true
+  const controls=modal.querySelectorAll('button,input')
+  controls.forEach(el=>el.disabled=true)
+  try{
+    const p=await api('product',payload)
+    if(payload.action==='add'){
+      place=1;$('location').value='1';filter='all';$('search').value=p.sku
+    }else{
+      $('search').value='';filter='all'
+    }
+    try{await load()}catch{if(data)toast('Kayıt tamamlandı. Liste güncellenemedi.')}
+    if(!data)return
+    if(payload.action==='remove')toast('Ürün katalogdan kaldırıldı.')
+    return p
+  }catch(e){
+    if($('error'))$('error').textContent=describe(e)
+  }finally{
+    busy=false;controls.forEach(el=>el.disabled=false)
+  }
+}
+const productsUI=productTools({dialog,save:saveProduct,data:()=>data,here,modal})
+$('addProduct').onclick=()=>productsUI.add()
 $('scan').onclick=()=>{
   dialog('Barkod oku',`<video playsinline muted autoplay></video>
     <p id="cameraInfo" role="status">Kamerayı ürünün EAN-13 barkoduna tutun.</p>

@@ -1,7 +1,24 @@
-import {encode} from './barcode.js'
+import {tag} from './tag.js'
 import {catalog} from './products.js'
-document.getElementById('print').onclick=()=>window.print()
-document.getElementById('labels').innerHTML=catalog.map(p=>{
-  const bars=[...encode(p.barcode)].map((v,i)=>v==='1'?'<rect x="'+(i+12)+'" width="1" height="33"/>':'').join('')
-  return '<article><b>'+p.name+'</b><svg viewBox="0 0 119 34" shape-rendering="crispEdges">'+bars+'</svg><small>'+p.barcode+'</small></article>'
-}).join('')
+import {esc} from './view.js'
+const print=document.getElementById('print')
+const labels=document.getElementById('labels')
+print.onclick=()=>window.print()
+async function render(){
+  try{
+    const response=await fetch('/api/state')
+    let items=catalog
+    if(response.ok){
+      const data=await response.json()
+      items=data.stock.filter(p=>p.location===1)
+    }else if(response.status===401){
+      document.querySelector('h1').textContent='Örnek barkodlar'
+    }else throw new Error()
+    labels.innerHTML=items.map(p=>'<article><b>'+esc(p.name)+'</b>'+tag(p)+'</article>').join('')||'Henüz ürün yok.'
+    print.disabled=!items.length
+  }catch{
+    labels.textContent='Barkodlar alınamadı. Lütfen sayfayı yenileyin.'
+  }
+}
+print.disabled=true
+render()
