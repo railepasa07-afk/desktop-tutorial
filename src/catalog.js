@@ -24,14 +24,16 @@ export const catalog=items.map(([name,category,icon,main,shelf,minimum],i)=>({
 }))
 export const locations=['Ana Depo','Satış Rafı','İade Alanı']
 
+export const accounts=['personel1','personel2','personel3','sorumlu']
 export async function seed(db) {
-  if (await db.prepare('SELECT 1 FROM users LIMIT 1').first()) return
+  // Eski hareketlerin kullanıcı anahtarı korunur. Yeni hesaplar ilk girişte birlikte kurulur.
+  if (await db.prepare("SELECT 1 FROM users WHERE username='personel3'").first()) return
   const batch=[]
   const add=(sql,...args)=>batch.push(db.prepare('INSERT OR IGNORE INTO '+sql).bind(...args))
-  for (const name of ['sorumlu','personel']) add('users VALUES (?,?)',name,name)
+  for (const name of accounts) add('users VALUES (?,?)',name,name==='sorumlu'?'sorumlu':'personel')
   locations.forEach((name,i)=>{
     add('locations VALUES (?,?)',i+1,name)
-    for (const user of i<2?['sorumlu','personel']:['sorumlu']) add('access VALUES (?,?)',user,i+1)
+    for (const user of i<2?accounts:['sorumlu']) add('access VALUES (?,?)',user,i+1)
   })
   catalog.forEach(({sku,barcode,name,category,icon,main,shelf,minimum},i)=>{
     add('products VALUES (?,?,?,?,?)',sku,barcode,name,category,icon)

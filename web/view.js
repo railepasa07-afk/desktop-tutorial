@@ -1,4 +1,8 @@
 const paths={
+  bell:'M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7M10 20q2 3 4 0M12 2v1',
+  chat:'M21 12a9 9 0 0 1-9 9q-2 0-4-1l-5 1 1-5a9 9 0 1 1 17-4M8 10h8m-8 4h5',
+  tick:'m5 12 4 4L19 6',
+  mute:'M3 3l18 18M9 4a7 7 0 0 1 10 6v2M5 9v1c0 4-2 5-2 7h13M10 20q2 3 4 0',
   user:'M20 21v-2a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
   eye:'M2 12Q12-3 22 12 12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
@@ -15,7 +19,7 @@ const paths={
 }
 export const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`
 export const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-export const labels={out:'Çıkış',in:'Giriş',move:'Transfer',count:'Sayım'}
+export const labels={out:'Çıkış',in:'Giriş',move:'Transfer',return:'İade',count:'Sayım'}
 const colors={milk:'#5395cf',rice:'#54997f',oil:'#90aa35',coffee:'#9e5536',pasta:'#e77d50',water:'#48998d',lentil:'#d75734',honey:'#e49e28',tea:'#aa463e',egg:'#c99763',yogurt:'#4286b4',flour:'#8d78bc'}
 function art(key){
   const c=colors[key]

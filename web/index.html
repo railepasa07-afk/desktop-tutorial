@@ -30,10 +30,11 @@
 <div id="dashboard" hidden>
   <header><div class="bar">
     <div class="brand"><img src="/mark.svg" width="35" alt="">Rafiz</div>
-    <nav><button id="inventory"><span data-icon="box"></span>Stoklar</button><button id="history"><span data-icon="clock"></span>Hareketler</button></nav>
-    <div class="account"><span id="who"></span><button data-icon="logout" id="logout" title="Çıkış yap" aria-label="Çıkış yap"></button></div>
+    <nav><button id="inventory"><span data-icon="box"></span>Stoklar</button><button id="history"><span data-icon="clock"></span>Hareketler</button><button id="chat"><span data-icon="chat"></span>Mesajlar<span class="counter" id="msgCount" hidden></span></button></nav>
+    <div class="account"><span id="who"></span><button id="bell" aria-label="Stok bildirimleri" title="Stok bildirimleri"><span data-icon="bell"></span><span class="counter" id="alarmCount" hidden></span></button><button data-icon="logout" id="logout" title="Çıkış yap" aria-label="Çıkış yap"></button></div>
   </div></header>
-  <main class="container">
+  <div id="offline" role="status" hidden>Bağlantı kesildi. Tekrar deneniyor…</div>
+  <main class="container" id="warehouse">
     <div class="heading"><h1 id="title"></h1><div class="location"><span data-icon="pin"></span><select id="location" aria-label="Konum"></select></div></div>
     <div id="pending" role="alert"></div>
     <div id="metrics"></div>
@@ -44,7 +45,20 @@
     <div id="list"></div>
     <footer><a href="/etiketler.html" target="_blank" rel="noopener">Örnek barkodlar</a><button id="refresh"><span data-icon="refresh"></span>Yenile</button></footer>
   </main>
+  <main class="container" id="messenger" hidden>
+    <div class="heading"><h1>Mesajlar</h1></div>
+    <section id="chatPanel" aria-label="Özel mesajlar">
+      <div id="peers" aria-label="Görüşmeler"></div>
+      <div class="conversation">
+        <div id="chatTop"></div>
+        <div id="thread" role="log" aria-label="Mesaj geçmişi" aria-live="polite"></div>
+        <div id="msgError" role="alert"></div>
+        <form id="composer"><textarea id="draft" rows="1" maxlength="1000" required placeholder="Mesaj yazın…" aria-label="Mesaj"></textarea><button class="primary" id="sendChat">Gönder</button></form>
+      </div>
+    </section>
+  </main>
 </div>
+<section id="notices" aria-live="polite" aria-label="Yeni bildirimler"></section>
 <div id="toast" role="status" hidden></div>
 <dialog id="modal" aria-label="İşlem penceresi"></dialog>
 </body></html>

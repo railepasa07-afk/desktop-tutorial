@@ -9,7 +9,7 @@ for(const file of readdirSync('web')){
   assets[file==='index.html'?'/':'/'+file]=[mime[ext],readFileSync('web/'+file,'utf8')]
 }
 // Bağımlılıksız tek Worker modülü. İstemciye yalnızca web/ içeriği servis edilir.
-const code=['catalog','auth','stock','worker'].map(name=>readFileSync('src/'+name+'.js','utf8')
+const code=['catalog','auth','stock','communication','worker'].map(name=>readFileSync('src/'+name+'.js','utf8')
   .replace(/^import .*$/gm,'').replace(/^export (?!default)/gm,'')).join('\n')
 mkdirSync('dist/server',{recursive:true})
 cpSync('.openai','dist/.openai',{recursive:true})

@@ -1,14 +1,15 @@
 import './build.js'
 import {createServer} from 'node:http'
 import {randomBytes} from 'node:crypto'
-import {hash} from '../src/auth.js'
+import {accounts} from '../src/catalog.js'
+import {verifier} from '../src/auth.js'
 import {openDb} from './sqlite.js'
 const {default:worker}=await import('../dist/server/index.js')
 const env={DB:openDb(process.env.RAFIZ_DB||'rafiz.sqlite')}
-for(const user of ['personel','sorumlu']){
+for(const user of accounts){
   const key=user.toUpperCase()+'_PASSWORD'
   const pass=process.env[key]||randomBytes(9).toString('base64url')
-  env[user.toUpperCase()+'_HASH']=await hash(user+':'+pass)
+  env[user.toUpperCase()+'_HASH']=await verifier(user,pass)
   if(!process.env[key])console.log('Yerel demo • '+user+'  '+pass)
 }
 const arg=name=>process.argv.includes(name)?process.argv[process.argv.indexOf(name)+1]:undefined

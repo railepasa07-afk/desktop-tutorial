@@ -1,3 +1,4 @@
+import {contacts} from './communication.js'
 import {fail} from './auth.js'
 
 // Tek kayıt hem kaynak düşümünü hem hedef artışını temsil eder.
@@ -8,19 +9,45 @@ const balance=`SELECT i.*,
   FROM inventory i LEFT JOIN movements m ON m.sku=i.sku AND (m.location=i.location OR m.destination=i.location)
   GROUP BY i.sku,i.location`
 
-export async function state(db,user){
-  const q=sql=>db.prepare(sql).bind(user.username)
-  const [locations,rows,actions]=await db.batch([
+// İki saniyelik kontrolde stok ve sohbetleri yalnızca sürüm değiştiğinde aktar.
+export async function state(db,user,since){
+  const who=user.username
+  const q=sql=>db.prepare(sql).bind(who)
+  const head=await q(`WITH actor AS (SELECT ? AS name)
+    SELECT (SELECT COALESCE(MAX(id),0) FROM movements m WHERE EXISTS
+      (SELECT 1 FROM access a WHERE a.username=actor.name AND (a.location=m.location OR a.location=m.destination))) AS stock,
+      (SELECT COALESCE(MAX(id),0) FROM messages WHERE sender=actor.name OR recipient=actor.name) AS chat,
+      (SELECT COUNT(*) FROM messages WHERE seen=0 AND (sender=actor.name OR recipient=actor.name)) AS unread,
+      COALESCE((SELECT through_id FROM alert_reads WHERE username=actor.name),0) AS alertSeen FROM actor`).first()
+  const revision=[who,head.stock,head.chat,head.unread,head.alertSeen].join('.')
+  if(revision===since)return {unchanged:true}
+  const peers=contacts(user)
+  const [locations,rows,actions,alerts,...threads]=await db.batch([
     q('SELECT l.* FROM locations l JOIN access a ON a.location=l.id WHERE a.username=? ORDER BY l.id'),
     q(`WITH b AS (${balance}) SELECT b.*,p.name,p.category,p.barcode,p.icon FROM b
       JOIN products p ON p.sku=b.sku JOIN access a ON a.location=b.location
       WHERE a.username=? ORDER BY b.location,p.sku`),
-    q(`SELECT m.id,m.sku,m.username,m.kind,m.location,m.destination,m.amount,m.delta,m.was,
-      m.target_was,m.note,m.created FROM movements m JOIN access a ON a.location=m.location
+    q(`SELECT m.id,m.sku,m.username,CASE WHEN m.location=3 AND m.kind='in' THEN 'return' ELSE m.kind END AS kind,
+      m.location,m.destination,m.amount,m.delta,m.was,m.target_was,m.note,m.created
+      FROM movements m JOIN access a ON a.location=m.location
       WHERE a.username=? AND (m.destination IS NULL OR EXISTS(
-        SELECT 1 FROM access WHERE username=a.username AND location=m.destination)) ORDER BY m.id DESC LIMIT 250`)
+        SELECT 1 FROM access WHERE username=a.username AND location=m.destination)) ORDER BY m.id DESC LIMIT 250`),
+    // Hareketin önceki ve sonraki bakiyesi aynı kayıtta. İki sorgu arasında
+    // art arda gelen kritik seviye ve tükenme ayrı ayrı görülebilir.
+    q(`SELECT m.id,m.sku,m.location,m.was+m.delta AS qty,i.minimum,m.created
+      FROM movements m JOIN access a ON a.location=m.location
+      JOIN inventory i ON i.location=m.location AND i.sku=m.sku
+      WHERE a.username=? AND m.delta<0 AND
+        ((m.was>0 AND m.was+m.delta=0) OR
+         (m.was>i.minimum AND m.was+m.delta>0 AND m.was+m.delta<=i.minimum))
+      ORDER BY m.id DESC LIMIT 100`),
+    ...peers.map(peer=>db.prepare(`SELECT id,sender,recipient,body,created,seen FROM messages
+      WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?) ORDER BY id DESC LIMIT 150`)
+      .bind(who,peer,peer,who))
   ])
-  return {user,locations:locations.results,stock:rows.results,history:actions.results}
+  return {user,revision,locations:locations.results,stock:rows.results,history:actions.results,
+    peers,messages:threads.flatMap(t=>t.results).sort((a,b)=>a.id-b.id),
+    alertSeen:head.alertSeen,alerts:alerts.results}
 }
 
 function receipt(row){
@@ -28,7 +55,10 @@ function receipt(row){
 }
 
 export async function record(db,user,input){
-  const {key,sku,kind,location,amount,version,destination=null}=input
+  const {key,sku,location,amount,version,destination=null}=input
+  const isReturn=input.kind==='return'
+  if(isReturn&&location!==3)fail(400,'İadeleri İade Alanı’na kaydedin.')
+  const kind=isReturn?'in':input.kind
   const note=typeof input.note==='string'?input.note.trim():''
   if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(key)||typeof key!=='string'||
     typeof sku!=='string'||!/^MK-\d{3}$/.test(sku)||!['in','out','move','count'].includes(kind)||
@@ -43,6 +73,9 @@ export async function record(db,user,input){
   const allowed=await db.prepare(`SELECT COUNT(*) AS n FROM access WHERE username=? AND location IN (?,?)`)
     .bind(user.username,location,destination).first()
   if(allowed.n!==(kind==='move'?2:1)) fail(403,'Bu konumda işlem yetkiniz yok.')
+
+  if(!note&&(kind==='move'||location===3))
+    fail(400,kind==='move'?'Transfer için açıklama yazın.':'İade için açıklama yazın.')
 
   // Kontrol ve yazma aynı SQL deyimi içinde yapılır. Önce okuyup sonra ayrı bir
   // istekle güncellemek, son ürünü iki kişiye birden verebilirdi.

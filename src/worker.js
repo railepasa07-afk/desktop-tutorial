@@ -1,3 +1,4 @@
+import {sendMessage,markSeen} from './communication.js'
 import {login,current,logout,fail} from './auth.js'
 import {state,record} from './stock.js'
 
@@ -17,14 +18,16 @@ export default {
         return new Response(body,{headers})
       }
       const db=env.DB
-      if(req.method==='GET'&&path==='/api/state')return reply(await state(db,await current(req,db)))
-      if(req.method!=='POST'||!['/api/login','/api/logout','/api/record'].includes(path))fail(404,'Adres bulunamadı.')
+      if(req.method==='GET'&&path==='/api/state')return reply(await state(db,await current(req,db),url.searchParams.get('since')))
+      if(req.method!=='POST'||!['/api/login','/api/logout','/api/record','/api/message','/api/seen'].includes(path))fail(404,'Adres bulunamadı.')
       const origin=req.headers.get('Origin')
       if(origin&&origin!==url.origin)fail(403,'Geçersiz istek kaynağı.')
       if(!req.headers.get('Content-Type')?.startsWith('application/json'))fail(415,'JSON bekleniyor.')
-      if(Number(req.headers.get('content-length'))>4096)fail(413,'İstek çok büyük.')
+      if(Number(req.headers.get('content-length'))>8192)fail(413,'İstek çok büyük.')
       const data=await req.json().catch(()=>null)
       if(!data||typeof data!=='object')fail(400,'Eksik istek.')
+      if(path==='/api/message')return reply(await sendMessage(db,await current(req,db),data))
+      if(path==='/api/seen')return reply(await markSeen(db,await current(req,db),data))
       if(path==='/api/record')return reply(await record(db,await current(req,db),data))
       headers.set('Set-Cookie',path==='/api/login'?await login(req,env,data):await logout(req,db))
       return reply({ok:true})
